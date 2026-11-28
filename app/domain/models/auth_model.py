@@ -7,3 +7,4 @@ class UsuarioAuth:
     password_hash: str
     rol: str
     activo: bool
+    tipo: str
