@@ -34,7 +34,7 @@ def obtener_admin_actual(
 
 
 def obtener_usuario_actual(
-    credentials: HTTPAuthorizationCredentials | None,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
     if credentials is None:
         raise HTTPException(
@@ -44,7 +44,7 @@ def obtener_usuario_actual(
         )
 
     try:
-        usuario = auth_service.validar_token_simulado(credentials.credentials)
+        usuario = auth_service.validar_token(credentials.credentials)
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

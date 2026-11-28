@@ -1,6 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
-from datetime import date
 
 # Payload de entrada
 class ClienteCreate(BaseModel):
@@ -13,10 +12,11 @@ class ClienteCreate(BaseModel):
 class ClienteDataResponse(BaseModel):
     id_cliente: int
     email: str
-    fecha_registro: date
+    fecha_registro: str
 
 # Estructura del response completo (Contrato de la HU)
 class ClienteResponse(BaseModel):
-    message: str
-    data: Optional[ClienteDataResponse]
+    message: Optional[str] = None
+    mensaje: Optional[str] = None
+    data: Optional[ClienteDataResponse] = None
     success: bool
