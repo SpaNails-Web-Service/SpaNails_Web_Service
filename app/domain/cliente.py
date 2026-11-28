@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import Date, Integer, String
+from sqlalchemy import Boolean, Date, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -21,3 +21,4 @@ class Cliente(Base):
     fecha_registro: Mapped[date] = mapped_column(
         Date, default=date.today, nullable=False
     )
+    activo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

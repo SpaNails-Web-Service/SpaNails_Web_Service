@@ -1,31 +1,49 @@
-from app.domain.models.auth_model import UsuarioAuth
 from typing import Optional
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.domain.cliente import Cliente
+from app.domain.models.admin_model import Administrador
+from app.domain.models.auth_model import UsuarioAuth
+
+
 class AuthRepository:
-    _instance = None
-    
-    # Base de datos simulada para validación de Login
-    _db = [
-        UsuarioAuth(id_usuario=105, email="cliente@correo.com", password_hash="hashed_secreta123_2026", rol="Cliente", activo=True),
-        UsuarioAuth(id_usuario=3, email="admin@spa.com", password_hash="hashed_admin123_2026", rol="Recepcionista", activo=False),
-        UsuarioAuth(id_usuario=4, email="administrador@spa.com", password_hash="hashed_admin123_2026", rol="Administrador", activo=True),
-    ]
+    def find_user_by_email(self, db: Session, email: str) -> Optional[UsuarioAuth]:
+        admin = db.scalar(
+            select(Administrador).where(Administrador.email == email)
+        )
+        if admin is not None:
+            return UsuarioAuth(
+                id_usuario=admin.id_admin,
+                email=admin.email,
+                password_hash=admin.password_hash,
+                rol=admin.rol.nombre,
+                activo=admin.activo,
+                tipo="administrador",
+            )
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(AuthRepository, cls).__new__(cls)
-        return cls._instance
-
-    def find_user_by_email(self, email: str) -> Optional[UsuarioAuth]:
-        for user in self._db:
-            if user.email == email:
-                return user
+        cliente = db.scalar(select(Cliente).where(Cliente.email == email))
+        if cliente is not None:
+            return UsuarioAuth(
+                id_usuario=cliente.id_cliente,
+                email=cliente.email,
+                password_hash=cliente.password_hash,
+                rol="Cliente",
+                activo=cliente.activo,
+                tipo="cliente",
+            )
         return None
 
-    def find_user_by_id(self, user_id: int) -> Optional[UsuarioAuth]:
-        for user in self._db:
-            if user.id_usuario == user_id:
-                return user
-        return None
+    def update_password(
+        self, db: Session, usuario: UsuarioAuth, password_hash: str
+    ) -> None:
+        if usuario.tipo == "administrador":
+            record = db.get(Administrador, usuario.id_usuario)
+        else:
+            record = db.get(Cliente, usuario.id_usuario)
+        if record is not None:
+            record.password_hash = password_hash
+            db.commit()
 
 auth_repository = AuthRepository()
