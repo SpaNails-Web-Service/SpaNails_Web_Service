@@ -33,6 +33,19 @@ def obtener_admin_actual(
     return usuario.id_usuario
 
 
+def obtener_manicurista_actual(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    """Autentica manicuristas y entrega identidad/rol al servicio de agenda."""
+    usuario = obtener_usuario_actual(credentials)
+    if usuario.rol not in {"Manicurista", "Administrador"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado. Permisos insuficientes.",
+        )
+    return {"id": usuario.id_usuario, "roles": [usuario.rol], "activo": usuario.activo}
+
+
 def obtener_usuario_actual(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):

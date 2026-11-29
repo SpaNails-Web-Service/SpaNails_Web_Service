@@ -3,12 +3,15 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect, text
+from sqlalchemy.orm import Session
+
 from database import engine
 from app.domain.cliente import Cliente
 from app.domain.models.admin_model import Administrador, RolAdministrador
 from app.domain.models.direccion_model import Direccion
 from app.domain.models.reserva_model import Reserva
-from sqlalchemy.orm import Session
+from app.domain.models.fin_servicio_model import Viaje
+from app.domain.models.empleado_model import Empleado
 
 from app.api.routers import cliente_router
 from app.api.routers import admin_router
@@ -34,6 +37,7 @@ from app.api.routers import fin_servicio_router
 from app.api.router import router as products_router
 from app.api.parametrics_router import router as parametrics_router
 
+
 app = FastAPI(
     title="SpaNails API",
     description="API REST de SpaNails con arquitectura de capas",
@@ -47,15 +51,18 @@ def initialize_local_client_table():
         Cliente.__table__.create(bind=engine, checkfirst=True)
         RolAdministrador.__table__.create(bind=engine, checkfirst=True)
         Administrador.__table__.create(bind=engine, checkfirst=True)
+
         with Session(bind=engine) as db:
             for role_id, name in ((1, "Gerente"), (2, "Recepcionista")):
                 if db.get(RolAdministrador, role_id) is None:
                     db.add(RolAdministrador(id_rol=role_id, nombre=name))
             db.commit()
+
         with engine.begin() as connection:
             for table in ("clientes", "administradores"):
                 columns = {
-                    column["name"] for column in inspect(connection).get_columns(table)
+                    column["name"]
+                    for column in inspect(connection).get_columns(table)
                 }
                 if "activo" not in columns:
                     connection.execute(
@@ -64,6 +71,9 @@ def initialize_local_client_table():
                             "ADD COLUMN activo BOOLEAN NOT NULL DEFAULT 1"
                         )
                     )
+
+    Empleado.__table__.create(bind=engine, checkfirst=True)
+    Viaje.__table__.create(bind=engine, checkfirst=True)
 
 
 @app.exception_handler(RequestValidationError)
@@ -85,6 +95,7 @@ async def handle_request_validation_error(request, exc):
                 "success": False,
             },
         )
+
     missing_login_password = (
         request.url.path == "/api/v1/usuarios/login"
         and any(
@@ -102,6 +113,7 @@ async def handle_request_validation_error(request, exc):
                 "success": False,
             },
         )
+
     return await request_validation_exception_handler(request, exc)
 
 
