@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy.orm import Session
+
 from app.api.schemas.cita_tiempo_schema import CalcularTiempoFinRequest
 from app.services.services.catalogo_service import catalogo_service
 
@@ -30,7 +32,7 @@ class ModalidadNoDisponibleError(Exception):
 
 
 class CitaTiempoService:
-    def calcular(self, solicitud: CalcularTiempoFinRequest) -> dict:
+    def calcular(self, db: Session, solicitud: CalcularTiempoFinRequest) -> dict:
         inicio = datetime.combine(
             solicitud.fecha,
             solicitud.hora_inicio,
@@ -41,7 +43,7 @@ class CitaTiempoService:
 
         duracion_total = 0
         for item in solicitud.servicios:
-            servicio = catalogo_service.obtener_servicio(item.id_servicio)
+            servicio = catalogo_service.obtener_servicio(db, item.id_servicio)
             if servicio is None:
                 raise ServicioNoEncontradoError(
                     f"No existe el servicio con ID {item.id_servicio}"

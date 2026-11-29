@@ -70,7 +70,7 @@ class DisponibilidadService:
         if fecha <= hoy:
             raise FechaNoValidaError("La fecha debe ser futura")
 
-        servicio = catalogo_service.obtener_servicio(id_servicio)
+        servicio = catalogo_service.obtener_servicio(db, id_servicio)
         if servicio is None:
             raise ServicioNoEncontradoError(
                 f"No existe el servicio con ID {id_servicio}"

@@ -12,6 +12,8 @@ from app.domain.models.direccion_model import Direccion
 from app.domain.models.reserva_model import Reserva
 from app.domain.models.fin_servicio_model import Viaje
 from app.domain.models.empleado_model import Empleado
+from app.domain.models.catalogo_model import Servicio
+from app.domain.models.zona_model import Zona
 
 from app.api.routers import cliente_router
 from app.api.routers import admin_router
@@ -51,6 +53,8 @@ def initialize_local_client_table():
         Cliente.__table__.create(bind=engine, checkfirst=True)
         RolAdministrador.__table__.create(bind=engine, checkfirst=True)
         Administrador.__table__.create(bind=engine, checkfirst=True)
+        Servicio.__table__.create(bind=engine, checkfirst=True)
+        Zona.__table__.create(bind=engine, checkfirst=True)
 
         with Session(bind=engine) as db:
             for role_id, name in ((1, "Gerente"), (2, "Recepcionista")):
@@ -78,6 +82,52 @@ def initialize_local_client_table():
 
 @app.exception_handler(RequestValidationError)
 async def handle_request_validation_error(request, exc):
+    if (
+        request.url.path == "/api/v1/catalogo/servicios"
+        and request.method == "POST"
+    ):
+        mensajes_campos = {
+            "precio": (
+                "El precio es obligatorio.",
+                "El precio debe ser un valor numérico mayor a cero.",
+            ),
+            "duracion_minutos": (
+                "La duración es obligatoria.",
+                "La duración debe ser un número entero mayor a cero.",
+            ),
+        }
+        for error in exc.errors():
+            location = tuple(error.get("loc", ()))
+            if len(location) == 2 and location[0] == "body":
+                mensajes = mensajes_campos.get(location[1])
+                if mensajes:
+                    message = mensajes[0] if error.get("type") == "missing" else mensajes[1]
+                    return JSONResponse(
+                        status_code=400,
+                        content={
+                            "mensaje": message,
+                            "data": None,
+                            "success": False,
+                        },
+                    )
+
+    if request.url.path == "/api/v1/zonas" and request.method == "POST":
+        for error in exc.errors():
+            if tuple(error.get("loc", ())) == ("body", "nombre_zona"):
+                message = (
+                    "El nombre de la zona es obligatorio."
+                    if error.get("type") == "missing"
+                    else "El nombre de la zona no puede estar vacío"
+                )
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "mensaje": message,
+                        "data": None,
+                        "success": False,
+                    },
+                )
+
     invalid_client_email = (
         request.url.path == "/api/v1/usuarios/clientes"
         and any(
