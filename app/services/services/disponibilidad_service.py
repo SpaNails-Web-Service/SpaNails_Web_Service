@@ -70,7 +70,7 @@ class DisponibilidadService:
         if fecha <= hoy:
             raise FechaNoValidaError("La fecha debe ser futura")
 
-        servicio = catalogo_service.obtener_servicio(id_servicio)
+        servicio = catalogo_service.obtener_servicio(db, id_servicio)
         if servicio is None:
             raise ServicioNoEncontradoError(
                 f"No existe el servicio con ID {id_servicio}"
@@ -98,7 +98,7 @@ class DisponibilidadService:
                 raise DireccionNoEncontradaError(
                     "La dirección no existe o no pertenece al cliente"
                 )
-            if zona_service.validar_cobertura(direccion.barrio) is None:
+            if zona_service.validar_cobertura(db, direccion.barrio) is None:
                 raise FueraDeCoberturaError(
                     "La dirección se encuentra fuera de la zona de cobertura"
                 )

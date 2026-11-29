@@ -23,7 +23,7 @@ class DomicilioService:
             # Mismo resultado para una dirección inexistente o de otra persona.
             raise DireccionNoEncontradaError("La dirección no existe o no pertenece al cliente")
 
-        zona = zona_service.validar_cobertura(direccion.barrio)
+        zona = zona_service.validar_cobertura(db, direccion.barrio)
         if zona is None:
             raise FueraDeCoberturaError(
                 "La dirección se encuentra fuera de la zona de cobertura"
