@@ -64,6 +64,10 @@ CREATE TABLE zonas (
   CONSTRAINT chk_zonas_tarifa CHECK (tarifa_domicilio IS NULL OR tarifa_domicilio >= 0)
 ) ENGINE=InnoDB;
 
+INSERT INTO zonas (nombre_zona, estado, tarifa_domicilio) VALUES
+  ('Cabecera', 'Activo', 8000),
+  ('Provenza', 'Activo', 12000);
+
 CREATE TABLE paises (
   id_pais INT NOT NULL AUTO_INCREMENT,
   nombre VARCHAR(100) NOT NULL,

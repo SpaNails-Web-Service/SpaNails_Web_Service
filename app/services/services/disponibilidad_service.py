@@ -98,7 +98,7 @@ class DisponibilidadService:
                 raise DireccionNoEncontradaError(
                     "La dirección no existe o no pertenece al cliente"
                 )
-            if zona_service.validar_cobertura(direccion.barrio) is None:
+            if zona_service.validar_cobertura(db, direccion.barrio) is None:
                 raise FueraDeCoberturaError(
                     "La dirección se encuentra fuera de la zona de cobertura"
                 )

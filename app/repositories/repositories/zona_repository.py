@@ -1,45 +1,68 @@
+from typing import Optional
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from app.domain.models.zona_model import Zona
-from typing import Optional, List
+
 
 class ZonaRepository:
-    _instance = None
-    
-    # Base de datos pre-cargada para probar la HU-038
-    _db: List[Zona] = [
-        Zona(id_zona=5, nombre_zona="Cabecera", estado="Activo", tarifa_domicilio=8000),
-        Zona(id_zona=6, nombre_zona="Provenza", estado="Inactivo")
-    ]
-    _current_id: int = 6
+    @staticmethod
+    def _mapear_zona(row) -> Optional[Zona]:
+        if row is None:
+            return None
+        return Zona(
+            id_zona=row["id_zona"],
+            nombre_zona=row["nombre_zona"],
+            estado=row["estado"],
+            tarifa_domicilio=row["tarifa_domicilio"],
+        )
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(ZonaRepository, cls).__new__(cls)
-        return cls._instance
+    def find_zona_by_nombre(self, db: Session, nombre: str) -> Optional[Zona]:
+        row = db.execute(
+            text("""
+                SELECT id_zona, nombre_zona, estado, tarifa_domicilio
+                FROM zonas
+                WHERE LOWER(TRIM(nombre_zona)) = :nombre
+                  AND LOWER(estado) = 'activo'
+                ORDER BY id_zona
+                LIMIT 1
+            """),
+            {"nombre": nombre.strip().lower()},
+        ).mappings().first()
+        return self._mapear_zona(row)
 
-    # --- HU-036: Crear Zona ---
-    def find_zona_by_nombre(self, nombre: str) -> Optional[Zona]:
-        for zona in self._db:
-            if zona.nombre_zona.strip().lower() == nombre.strip().lower() and zona.estado == "Activo":
-                return zona
-        return None
-
-    def save_zona(self, zona: Zona) -> Zona:
-        self._current_id += 1
-        zona.id_zona = self._current_id
-        self._db.append(zona)
+    def save_zona(self, db: Session, zona: Zona) -> Zona:
+        result = db.execute(
+            text("""
+                INSERT INTO zonas (nombre_zona, estado, tarifa_domicilio)
+                VALUES (:nombre_zona, :estado, :tarifa_domicilio)
+            """),
+            {
+                "nombre_zona": zona.nombre_zona,
+                "estado": zona.estado,
+                "tarifa_domicilio": zona.tarifa_domicilio,
+            },
+        )
+        db.commit()
+        zona.id_zona = result.lastrowid
         return zona
 
-    # --- HU-038: Comprobar Cobertura ---
-    def find_zona_by_barrio(self, barrio_o_ubicacion: str) -> Optional[Zona]:
-        """
-        Simulador de motor geo-espacial para el MVP.
-        Busca si el barrio ingresado coincide con una zona ACTIVA.
-        """
-        for zona in self._db:
-            # Validamos que coincida el nombre y que esté activa
-            if zona.nombre_zona.strip().lower() == barrio_o_ubicacion.strip().lower():
-                if zona.estado == "Activo":
-                    return zona
-        return None
+    def find_zona_by_barrio(
+        self, db: Session, barrio_o_ubicacion: str
+    ) -> Optional[Zona]:
+        row = db.execute(
+            text("""
+                SELECT id_zona, nombre_zona, estado, tarifa_domicilio
+                FROM zonas
+                WHERE LOWER(TRIM(nombre_zona)) = :nombre
+                  AND LOWER(estado) = 'activo'
+                ORDER BY id_zona
+                LIMIT 1
+            """),
+            {"nombre": barrio_o_ubicacion.strip().lower()},
+        ).mappings().first()
+        return self._mapear_zona(row)
+
 
 zona_repository = ZonaRepository()
