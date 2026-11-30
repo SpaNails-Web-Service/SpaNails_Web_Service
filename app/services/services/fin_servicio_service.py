@@ -73,6 +73,63 @@ class ViajeService:
             "success": True,
         }
 
+    def obtener_rastreo(
+        self, db: Session, id_viaje: int, usuario_actual: dict
+    ) -> dict:
+        viaje = self.repository.find_by_id(db, id_viaje)
+        if not viaje:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={
+                    "mensaje": "El viaje especificado no existe",
+                    "data": None,
+                    "success": False,
+                },
+            )
+
+        roles = usuario_actual.get("roles", [])
+        es_admin = any(
+            str(rol).strip().lower()
+            in {"administrador", "admin", "admin_logistico"}
+            for rol in roles
+        )
+        es_asignado = viaje.domiciliario_id == usuario_actual.get("id")
+        if not es_admin and not es_asignado:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "mensaje": "No cuenta con los permisos para consultar el rastreo de este viaje",
+                    "data": None,
+                    "success": False,
+                },
+            )
+
+        ultima_ubicacion = getattr(viaje, "ultima_ubicacion", None) or getattr(
+            viaje, "ubicacion_actual", None
+        )
+        if ultima_ubicacion is None and (
+            getattr(viaje, "latitud_actual", None) is not None
+            or getattr(viaje, "longitud_actual", None) is not None
+        ):
+            ultima_ubicacion = {
+                "latitud": getattr(viaje, "latitud_actual", None),
+                "longitud": getattr(viaje, "longitud_actual", None),
+            }
+
+        fecha_fin = getattr(viaje, "fecha_hora_fin", None)
+        fecha_inicio = getattr(viaje, "fecha_hora_inicio", None)
+
+        return {
+            "id_viaje": viaje.id,
+            "id_reserva": viaje.id_reserva,
+            "estado": viaje.estado,
+            "fecha_hora_inicio": (
+                fecha_inicio.isoformat() if fecha_inicio else None
+            ),
+            "fecha_hora_fin": fecha_fin.isoformat() if fecha_fin else None,
+            "ultima_ubicacion": ultima_ubicacion,
+        }
+
     def finalizar_viaje(
         self,
         db: Session,
@@ -99,6 +156,7 @@ class ViajeService:
 
         es_admin = "Administrador" in usuario_actual.get("roles", [])
         es_asignado = viaje.domiciliario_id == usuario_actual.get("id")
+
         if not es_admin and not es_asignado:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
