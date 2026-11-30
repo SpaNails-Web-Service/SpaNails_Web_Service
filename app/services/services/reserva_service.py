@@ -76,7 +76,9 @@ class ReservaService:
         subtotal = 0.0
         duracion_total = 0
         for seleccionado in solicitud.servicios:
-            servicio = catalogo_service.obtener_servicio(seleccionado.id_servicio)
+            servicio = catalogo_service.obtener_servicio(
+                db, seleccionado.id_servicio
+            )
             if servicio is None:
                 raise ServicioReservaNoEncontradoError(
                     f"No existe el servicio con ID {seleccionado.id_servicio}"

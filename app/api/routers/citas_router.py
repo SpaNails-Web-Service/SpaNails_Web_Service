@@ -1,5 +1,7 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.api.schemas.cita_tiempo_schema import (
     CalcularTiempoFinRequest,
@@ -14,6 +16,7 @@ from app.services.services.cita_tiempo_service import (
     ServicioNoDisponibleError,
     cita_tiempo_service,
 )
+from database import get_db
 
 
 router = APIRouter(prefix="/api/v1/citas", tags=["Citas"])
@@ -33,9 +36,12 @@ router = APIRouter(prefix="/api/v1/citas", tags=["Citas"])
         404: {"description": "Uno de los servicios no existe"},
     },
 )
-def calcular_tiempo_fin(solicitud: CalcularTiempoFinRequest):
+def calcular_tiempo_fin(
+    solicitud: CalcularTiempoFinRequest,
+    db: Session = Depends(get_db),
+):
     try:
-        resultado = cita_tiempo_service.calcular(solicitud)
+        resultado = cita_tiempo_service.calcular(db, solicitud)
         return CalcularTiempoFinResponse(
             mensaje="Tiempo de finalización calculado exitosamente",
             data=CalcularTiempoFinData(**resultado),
@@ -55,4 +61,14 @@ def calcular_tiempo_fin(solicitud: CalcularTiempoFinRequest):
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"mensaje": str(exc), "data": None, "success": False},
+        )
+    except SQLAlchemyError:
+        db.rollback()
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "mensaje": "No fue posible consultar los servicios en la base de datos.",
+                "data": None,
+                "success": False,
+            },
         )

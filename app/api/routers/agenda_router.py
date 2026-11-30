@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.auth import bearer_scheme, obtener_cliente_actual
@@ -97,4 +98,14 @@ def consultar_disponibilidad(
         return JSONResponse(
             status_code=status_code,
             content={"mensaje": str(exc), "data": None, "success": False},
+        )
+    except SQLAlchemyError:
+        db.rollback()
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "mensaje": "No fue posible consultar la disponibilidad en la base de datos.",
+                "data": None,
+                "success": False,
+            },
         )
