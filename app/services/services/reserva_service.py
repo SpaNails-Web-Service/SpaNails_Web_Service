@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone
+# Importaciones de fecha/hora, concurrencia, SQLAlchemy y capas de dominio/repositorio/servicios
+from datetime import date, datetime, time, timedelta, timezone
 from threading import RLock
 
 from sqlalchemy.orm import Session
@@ -19,9 +20,11 @@ from app.services.services.disponibilidad_service import (
 )
 
 
+# Zona horaria oficial del negocio en Colombia (UTC-5)
 ZONA_HORARIA_NEGOCIO = timezone(timedelta(hours=-5))
 
 
+# Excepciones de negocio para validaciones y estados de reservas
 class ServicioReservaNoEncontradoError(Exception):
     pass
 
@@ -63,15 +66,43 @@ class ReservaService:
         # Serializa el check + insert dentro de este proceso para evitar carreras locales.
         self._lock = RLock()
 
+    @staticmethod
+    def _parsear_fecha(valor_fecha) -> date:
+        # Convierte date o string ISO (YYYY-MM-DD) a objeto date de forma segura
+        if isinstance(valor_fecha, datetime):
+            return valor_fecha.date()
+        if isinstance(valor_fecha, date):
+            return valor_fecha
+        if isinstance(valor_fecha, str):
+            return date.fromisoformat(valor_fecha[:10])
+        raise ValueError("Formato de fecha inválido en la reserva")
+
+    @staticmethod
+    def _parsear_hora(valor_hora) -> time:
+        # Acepta objeto time, "HH:MM" o "HH:MM:SS" provenientes de MySQL
+        if isinstance(valor_hora, time):
+            return valor_hora
+        if isinstance(valor_hora, str):
+            texto = valor_hora.strip()
+            for formato in ("%H:%M", "%H:%M:%S"):
+                try:
+                    return datetime.strptime(texto, formato).time()
+                except ValueError:
+                    continue
+        raise ValueError("Formato de hora inválido en la reserva")
+
     def crear(self, db: Session, cliente_id: int, solicitud: ReservaCreate) -> Reserva:
+        # Valida que la fecha y hora combinadas sean futuras respecto a la hora actual del negocio
         inicio = datetime.combine(
             solicitud.fecha,
             solicitud.hora_inicio,
             tzinfo=ZONA_HORARIA_NEGOCIO,
         )
-        if solicitud.fecha <= datetime.now(ZONA_HORARIA_NEGOCIO).date() or inicio <= datetime.now(ZONA_HORARIA_NEGOCIO):
+        ahora = datetime.now(ZONA_HORARIA_NEGOCIO)
+        if solicitud.fecha < ahora.date() or inicio <= ahora:
             raise FechaReservaInvalidaError("La fecha y hora de la reserva deben ser futuras")
 
+        # Verifica existencia, estado activo, precio, duración y disponibilidad a domicilio de cada servicio
         servicios = []
         subtotal = 0.0
         duracion_total = 0
@@ -113,6 +144,7 @@ class ReservaService:
                 }
             )
 
+        # Calcula el costo de domicilio solo cuando la modalidad es "A domicilio"
         costo_domicilio = 0
         if solicitud.modalidad == "A domicilio":
             if solicitud.id_direccion is None:
@@ -123,6 +155,7 @@ class ReservaService:
         elif solicitud.id_direccion is not None:
             raise ValueError("No envíe una dirección cuando la modalidad es en el spa")
 
+        # Bloquea la sección crítica de disponibilidad y creación en base de datos
         with self._lock:
             if not disponibilidad_service.esta_disponible(
                 db,
@@ -158,25 +191,29 @@ class ReservaService:
             return reserva_repository.crear(db, reserva)
 
     def listar_citas_futuras(self, db: Session, cliente_id: int) -> list[dict]:
+        # Obtiene fecha/hora actual en UTC-5 y consulta reservas desde esa fecha en MySQL
         ahora = datetime.now(ZONA_HORARIA_NEGOCIO)
         reservas = reserva_repository.listar_futuras_cliente(
             db, cliente_id, ahora.date()
         )
         citas = []
+
+        # Filtra citas cuya fecha+hora exactas sean posteriores al instante actual
         for reserva in reservas:
-            inicio = datetime.combine(
-                reserva.fecha,
-                datetime.strptime(reserva.hora_inicio, "%H:%M").time(),
-                tzinfo=ZONA_HORARIA_NEGOCIO,
-            )
+            fecha_obj = self._parsear_fecha(reserva.fecha)
+            hora_obj = self._parsear_hora(reserva.hora_inicio)
+            inicio = datetime.combine(fecha_obj, hora_obj, tzinfo=ZONA_HORARIA_NEGOCIO)
             if inicio <= ahora:
                 continue
 
+            # Extrae nombres de servicios desde el detalle guardado en la reserva
+            detalle = reserva.servicios_detalle if isinstance(reserva.servicios_detalle, list) else []
             nombres_servicios = [
                 item.get("nombre", "")
-                for item in (reserva.servicios_detalle or [])
-                if item.get("nombre")
+                for item in detalle
+                if isinstance(item, dict) and item.get("nombre")
             ]
+
             citas.append(
                 {
                     "id_reserva": reserva.id_reserva,
@@ -191,6 +228,7 @@ class ReservaService:
         return citas
 
     def confirmar(self, db: Session, id_reserva: int) -> Reserva:
+        # Valida existencia y transición de estado antes de confirmar la reserva
         reserva = reserva_repository.obtener_por_id(db, id_reserva)
         if reserva is None:
             raise ReservaNoEncontradaError("Reserva no encontrada")
@@ -211,6 +249,7 @@ class ReservaService:
         return reserva
 
     def cancelar(self, db: Session, id_reserva: int, cliente_id: int) -> tuple[Reserva, bool]:
+        # Verifica titularidad, estado anulable y si aplica penalidad por menos de 24 horas
         with self._lock:
             reserva = reserva_repository.obtener_por_id(db, id_reserva)
             if reserva is None:
@@ -221,11 +260,9 @@ class ReservaService:
                 )
 
             estado_actual = (reserva.estado or "").strip().casefold()
-            inicio = datetime.combine(
-                reserva.fecha,
-                datetime.strptime(reserva.hora_inicio, "%H:%M").time(),
-                tzinfo=ZONA_HORARIA_NEGOCIO,
-            )
+            fecha_obj = self._parsear_fecha(reserva.fecha)
+            hora_obj = self._parsear_hora(reserva.hora_inicio)
+            inicio = datetime.combine(fecha_obj, hora_obj, tzinfo=ZONA_HORARIA_NEGOCIO)
             ahora = datetime.now(ZONA_HORARIA_NEGOCIO)
             if estado_actual not in {"pendiente", "confirmada"} or inicio <= ahora:
                 raise EstadoReservaNoCancelableError(
