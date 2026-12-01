@@ -39,7 +39,6 @@ from database import get_db
 # Definición del router de reservas con su prefijo base y etiqueta para Swagger UI
 router = APIRouter(prefix="/api/v1/reservas", tags=["Reservas"])
 
-
 @router.post(
     "",
     response_model=ReservaResponse,
@@ -62,11 +61,9 @@ def crear_reserva(
     cliente_id: int = Depends(obtener_cliente_actual),
     db: Session = Depends(get_db),
 ):
-    # Intenta validar reglas de negocio, disponibilidad y persistir la reserva en MySQL
     try:
         reserva = reserva_service.crear(db, cliente_id, solicitud)
 
-        # Construye el cuerpo de datos de la reserva creada a partir del modelo de dominio
         data = ReservaDataResponse(
             id_reserva=reserva.id_reserva,
             estado=reserva.estado,
@@ -81,14 +78,12 @@ def crear_reserva(
             moneda=reserva.moneda,
         )
 
-        # Retorna respuesta estándar exitosa con código 201
         return ReservaResponse(
             mensaje="Reserva creada exitosamente",
             data=data,
             success=True,
         )
 
-    # Error 404 cuando el servicio o la dirección indicada no existen
     except ServicioReservaNoEncontradoError as exc:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -99,8 +94,6 @@ def crear_reserva(
             status_code=status.HTTP_404_NOT_FOUND,
             content={"mensaje": str(exc), "data": None, "success": False},
         )
-
-    # Error 409 cuando hay choque de horario o falta tarifa configurada
     except HorarioNoDisponibleError as exc:
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
@@ -111,8 +104,6 @@ def crear_reserva(
             status_code=status.HTTP_409_CONFLICT,
             content={"mensaje": str(exc), "data": None, "success": False},
         )
-
-    # Error 400 para validaciones de datos, fecha pasada, cobertura o modalidad no disponible
     except (
         ValueError,
         FechaReservaInvalidaError,
@@ -124,10 +115,9 @@ def crear_reserva(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"mensaje": str(exc), "data": None, "success": False},
         )
-
-    # Error 503 si ocurre un fallo en base de datos; se revierte la transacción activa
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
         db.rollback()
+        print("ERROR SQLALCHEMY EN RESERVAS:", repr(exc))
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={
@@ -136,7 +126,6 @@ def crear_reserva(
                 "success": False,
             },
         )
-
 
 @router.get(
     "/futuras",

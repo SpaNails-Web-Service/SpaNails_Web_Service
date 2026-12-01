@@ -1,17 +1,19 @@
-from pydantic import BaseModel, Field
 from typing import Optional
+from pydantic import BaseModel
+
 
 class ResenaCreate(BaseModel):
     id_cita: int
-    calificacion: int = Field(..., ge=1, le=5)
+    calificacion: int
     comentario: Optional[str] = None
+
 
 class ResenaDataResponse(BaseModel):
     id_resena: int
     calificacion: int
 
+
 class ResenaResponse(BaseModel):
     message: str
     data: Optional[ResenaDataResponse] = None
     success: bool
-
