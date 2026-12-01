@@ -23,6 +23,19 @@ class AlertaAsignacionService:
         return "Servicio de SpaNails"
 
     @staticmethod
+    def _empleado_existe(empleado_info, id_empleado: int) -> bool:
+        if id_empleado <= 0 or not empleado_info:
+            return False
+        if isinstance(empleado_info, dict):
+            emp_id = (
+                empleado_info.get("id_empleado")
+                or empleado_info.get("id")
+                or empleado_info.get("empleado_id")
+            )
+            return emp_id is not None
+        return True
+
+    @staticmethod
     def alertar_asignacion(
         db: Session,
         id_cita: int,
@@ -40,7 +53,7 @@ class AlertaAsignacionService:
                 detail="Cita no encontrada para alertar asignación.",
             )
 
-        if id_empleado <= 0 or not empleado_info:
+        if not AlertaAsignacionService._empleado_existe(empleado_info, id_empleado):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Empleado no encontrado.",
@@ -49,7 +62,7 @@ class AlertaAsignacionService:
         esta_activo = (
             empleado_activo
             if empleado_activo is not None
-            else bool(empleado_info.get("activo", False))
+            else bool(empleado_info.get("activo", False) if isinstance(empleado_info, dict) else getattr(empleado_info, "activo", False))
         )
 
         if not esta_activo:
