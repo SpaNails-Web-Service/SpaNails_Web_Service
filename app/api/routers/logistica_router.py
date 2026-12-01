@@ -6,6 +6,12 @@ from sqlalchemy.orm import Session
 from app.api.dependencies.auth import (
     obtener_admin_actual,
     obtener_cliente_actual,
+    obtener_usuario_logistica_actual,
+)
+
+from app.api.dependencies.auth import (
+    obtener_admin_actual,
+    obtener_cliente_actual,
 )
 from app.api.schemas.domicilio_schema import (
     CostoDomicilioData,
@@ -195,14 +201,9 @@ def finalizar_servicio_logistico(
     id_viaje: int,
     datos: ViajeFinalizarCreate,
     db: Session = Depends(get_db),
-    usuario_id: int = Depends(obtener_cliente_actual),
+    usuario_actual: dict = Depends(obtener_usuario_logistica_actual),
 ):
     try:
-        usuario_actual = {
-            "id": usuario_id,
-            "roles": ["Administrador", "Domiciliario"],
-            "activo": True,
-        }
         return viaje_service.finalizar_viaje(
             db=db,
             id_viaje=id_viaje,
