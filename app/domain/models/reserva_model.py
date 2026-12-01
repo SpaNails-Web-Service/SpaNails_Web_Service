@@ -8,12 +8,7 @@ class Reserva(Base):
 
     id_reserva = Column(Integer, primary_key=True, index=True, autoincrement=True)
     cliente_id = Column(Integer, nullable=False, index=True)
-    empleado_id = Column(
-        Integer,
-        ForeignKey("empleados.id_empleado"),
-        nullable=True,
-        index=True,
-    )
+    
     fecha = Column(Date, nullable=False, index=True)
     hora_inicio = Column(String(5), nullable=False)
     hora_fin_servicio = Column(String(5), nullable=False)
